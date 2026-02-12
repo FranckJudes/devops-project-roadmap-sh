@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  vpn-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openvpn-server
+    hostname: vpnserver
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    ports:
+      - "1194:1194/udp"
+    volumes:
+      - vpn-server-data:/etc/openvpn
+      - vpn-ca-data:/root/openvpn-ca
+      - ./server.conf:/etc/openvpn/server.conf:ro
+      - ./shared:/shared
+    networks:
+      vpn-net:
+        ipv4_address: 10.10.0.10
+    privileged: true
+    command: /bin/bash -c "/root/setup-server.sh && openvpn --config /etc/openvpn/server.conf"
+    restart: unless-stopped
+
+  vpn-client:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openvpn-client
+    hostname: vpnclient
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./shared:/shared:ro
+    networks:
+      vpn-net:
+        ipv4_address: 10.10.0.20
+    depends_on:
+      - vpn-server
+    privileged: true
+    command: /bin/bash -c "sleep infinity"
+    restart: unless-stopped
+
+  test-server:
+    image: nginx:alpine
+    container_name: test-server
+    networks:
+      vpn-net:
+        ipv4_address: 10.10.0.100
+    ports:
+      - "8080:80"
+
+networks:
+  vpn-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.0.0/24
+
+volumes:
+  vpn-server-data:
+  vpn-ca-data:
