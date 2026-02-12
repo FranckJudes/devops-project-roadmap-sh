@@ -17,6 +17,7 @@ services:
       - vpn-ca-data:/root/openvpn-ca
       - ./server.conf:/etc/openvpn/server.conf:ro
       - ./shared:/shared
+      - shared-openvpn-logs:/var/log/openvpn
     networks:
       vpn-net:
         ipv4_address: 10.10.0.10
@@ -62,3 +63,5 @@ networks:
 volumes:
   vpn-server-data:
   vpn-ca-data:
+  shared-openvpn-logs:
+    external: true

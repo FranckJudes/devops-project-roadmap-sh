@@ -1,0 +1,12 @@
+version: '3.8'
+services:
+  node_exporter:
+    image: quay.io/prometheus/node-exporter:latest
+    container_name: node_exporter
+    command:
+      - '--path.rootfs=/host'
+    network_mode: host  # Il permet de specifier que le conteneur partage directement le reseau de la machine hote
+    pid: host #Avec pid: host, il peut accéder à tous les processus du système, Donc Node Exporter peut voir et surveiller tous les processus du système hôte.
+    restart: unless-stopped # Ne jamais s'arreter
+    volumes:
+      - '/:/host:ro,rslave' #Monte le système de fichiers de l’hôte en lecture seule pour collecter les métriques système

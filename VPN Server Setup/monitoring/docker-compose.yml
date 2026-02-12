@@ -1,0 +1,70 @@
+version: "3.8"
+
+services:
+
+  prometheus:
+    image: quay.io/prometheus/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/:/etc/prometheus/           # Dossier contenant prometheus.yml et entrypoint.sh
+      - prometheus_data:/prometheus              # Volume persistant pour les données Prometheus
+      - ./prometheus/entrypoint.sh:/entrypoint.sh
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    restart: unless-stopped
+    depends_on:
+      - node_exporter
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"                              # Interface Grafana accessible sur http://localhost:3000
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning/:/etc/grafana/provisioning/
+      - ./grafana/entrypoint.sh:/entrypoint.sh
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    restart: unless-stopped
+  
+  node_exporter:
+    image: quay.io/prometheus/node-exporter:latest
+    container_name: node_exporter
+    command:
+      - '--path.rootfs=/host'
+    network_mode: host                           # Partage le réseau de la machine hôte
+    pid: host                                    # Accès complet aux processus système
+    restart: unless-stopped
+    volumes:
+      - '/:/host:ro,rslave'                      # Monte le système de fichiers hôte en lecture seule
+
+  openvpn-exporter:
+    image:  ghcr.io/b4dcats/openvpn_exporter
+    container_name: openvpn-exporter
+    restart: unless-stopped
+    ports:
+      - "9176:9176"
+    volumes:
+      - shared-openvpn-logs:/var/log/openvpn:ro
+    environment:
+      - STATUS_PATHS=/var/log/openvpn/status.log
+      - LOG_LEVEL=INFO
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9176/metrics"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  shared-openvpn-logs:
+    external: true
+
