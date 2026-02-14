@@ -55,7 +55,7 @@ comp-lzo
 tls-client
 tls-version-min 1.2
 tls-cipher TLS-ECDHE-ECDSA-WITH-AES-128-GCM-SHA256
-verify-x509-name server_${SERVER_NAME}
+verify-x509-name server_${SERVER_NAME} name
 ignore-unknown-option block-outside-dns
 setenv opt block-outside-dns
 dh none

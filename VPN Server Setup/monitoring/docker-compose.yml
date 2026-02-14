@@ -8,13 +8,11 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./prometheus/:/etc/prometheus/           # Dossier contenant prometheus.yml et entrypoint.sh
-      - prometheus_data:/prometheus              # Volume persistant pour les données Prometheus
-      - ./prometheus/entrypoint.sh:/entrypoint.sh
-    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+      - ./prometheus/:/etc/prometheus/
+      - prometheus_data:/prometheus
+    networks:
+      - monitoring-net
     restart: unless-stopped
-    depends_on:
-      - node_exporter
 
   grafana:
     image: grafana/grafana:latest
@@ -22,16 +20,19 @@ services:
     depends_on:
       - prometheus
     ports:
-      - "3000:3000"                              # Interface Grafana accessible sur http://localhost:3000
+      - "3000:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_INSTALL_PLUGINS=
+      - GF_SERVER_ROOT_URL=http://localhost:3000
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning/:/etc/grafana/provisioning/
-      - ./grafana/entrypoint.sh:/entrypoint.sh
-    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - monitoring-net
     restart: unless-stopped
   
   node_exporter:
@@ -39,28 +40,47 @@ services:
     container_name: node_exporter
     command:
       - '--path.rootfs=/host'
-    network_mode: host                           # Partage le réseau de la machine hôte
-    pid: host                                    # Accès complet aux processus système
+    network_mode: host
+    pid: host
     restart: unless-stopped
     volumes:
-      - '/:/host:ro,rslave'                      # Monte le système de fichiers hôte en lecture seule
+      - '/:/host:ro,rslave'
 
   openvpn-exporter:
-    image:  ghcr.io/b4dcats/openvpn_exporter
+    image: ghcr.io/b4dcats/openvpn_exporter:latest
     container_name: openvpn-exporter
     restart: unless-stopped
+    user: root
     ports:
       - "9176:9176"
     volumes:
       - shared-openvpn-logs:/var/log/openvpn:ro
     environment:
+      - LISTEN_ADDRESS=:9176
+      - TELEMETRY_PATH=/metrics
       - STATUS_PATHS=/var/log/openvpn/status.log
+      - IGNORE_INDIVIDUALS=false
       - LOG_LEVEL=INFO
+    networks:
+      - monitoring-net
+      - vpn-net
+    privileged: true
+
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9176/metrics"]
+      test: ["CMD", "curl", "-f", "http://localhost:9176/health"]
       interval: 30s
       timeout: 10s
       retries: 3
+      start_period: 40s
+    init: true
+
+networks:
+  monitoring-net:
+    driver: bridge
+    name: monitoring-net
+  vpn-net:
+    external: true
+    name: vpn-net
 
 volumes:
   prometheus_data:
