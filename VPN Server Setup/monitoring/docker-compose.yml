@@ -50,6 +50,7 @@ services:
     image: ghcr.io/b4dcats/openvpn_exporter:latest
     container_name: openvpn-exporter
     restart: unless-stopped
+    user: root
     ports:
       - "9176:9176"
     volumes:
@@ -63,6 +64,8 @@ services:
     networks:
       - monitoring-net
       - vpn-net
+    privileged: true
+
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9176/health"]
       interval: 30s
